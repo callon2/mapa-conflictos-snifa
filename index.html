@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cruce Conflictos Socioambientales × Fiscalizaciones Energía · INDH & SNIFA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inconsolata:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #13161e;
+    --panel-border: #1e2330;
+    --accent-red: #e84545;
+    --accent-orange: #f5a623;
+    --accent-blue: #3b82f6;
+    --accent-teal: #22d3a5;
+    --accent-yellow: #fbbf24;
+    --text: #e8eaf0;
+    --text-dim: #7a8094;
+    --text-muted: #4a5068;
+    --tag-bg: #1e2330;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inconsolata',monospace; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+  /* HEADER */
+  #header {
+    background:var(--panel);
+    border-bottom:1px solid var(--panel-border);
+    padding:10px 18px;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    flex-shrink:0;
+    z-index:1000;
+  }
+  #header .logo {
+    font-family:'Syne',sans-serif;
+    font-weight:800;
+    font-size:13px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--accent-red);
+    white-space:nowrap;
+  }
+  #header .sep { width:1px; height:28px; background:var(--panel-border); }
+  #header .subtitle {
+    font-size:11px;
+    color:var(--text-dim);
+    letter-spacing:0.04em;
+    line-height:1.4;
+  }
+  #header .stats {
+    margin-left:auto;
+    display:flex;
+    gap:20px;
+    flex-shrink:0;
+  }
+  .stat-item { text-align:right; }
+  .stat-num {
+    font-family:'Syne',sans-serif;
+    font-size:18px;
+    font-weight:800;
+    line-height:1;
+  }
+  .stat-label { font-size:9px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; }
+
+  /* LAYOUT */
+  #main { display:flex; flex:1; overflow:hidden; }
+
+  /* SIDEBAR */
+  #sidebar {
+    width:320px;
+    flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--panel-border);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  #filters {
+    padding:12px 14px;
+    border-bottom:1px solid var(--panel-border);
+    flex-shrink:0;
+  }
+  .filter-label {
+    font-size:9px;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--text-muted);
+    margin-bottom:6px;
+    display:block;
+  }
+  .filter-group { margin-bottom:10px; }
+  .filter-chips { display:flex; flex-wrap:wrap; gap:4px; }
+  .chip {
+    font-size:10px;
+    padding:3px 8px;
+    border-radius:2px;
+    border:1px solid var(--panel-border);
+    background:var(--tag-bg);
+    color:var(--text-dim);
+    cursor:pointer;
+    transition:all 0.15s;
+    letter-spacing:0.02em;
+    white-space:nowrap;
+  }
+  .chip:hover { border-color:var(--accent-blue); color:var(--text); }
+  .chip.active { background:var(--accent-blue); border-color:var(--accent-blue); color:#fff; }
+  .chip.active-red { background:var(--accent-red); border-color:var(--accent-red); color:#fff; }
+  .chip.active-orange { background:var(--accent-orange); border-color:var(--accent-orange); color:#000; }
+
+  #list-header {
+    padding:10px 14px;
+    border-bottom:1px solid var(--panel-border);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-shrink:0;
+  }
+  #list-header span { font-size:10px; color:var(--text-muted); }
+  #list-header strong { font-family:'Syne',sans-serif; font-size:12px; color:var(--text); }
+  #conflict-list { overflow-y:auto; flex:1; }
+  #conflict-list::-webkit-scrollbar { width:4px; }
+  #conflict-list::-webkit-scrollbar-track { background:transparent; }
+  #conflict-list::-webkit-scrollbar-thumb { background:var(--panel-border); border-radius:2px; }
+
+  .conflict-item {
+    padding:11px 14px;
+    border-bottom:1px solid var(--panel-border);
+    cursor:pointer;
+    transition:background 0.12s;
+    position:relative;
+  }
+  .conflict-item:hover { background:#1a1e2a; }
+  .conflict-item.selected { background:#1a1e2a; border-left:2px solid var(--accent-red); }
+  .ci-titulo {
+    font-family:'Syne',sans-serif;
+    font-size:11.5px;
+    font-weight:700;
+    color:var(--text);
+    line-height:1.3;
+    margin-bottom:4px;
+  }
+  .ci-meta { font-size:10px; color:var(--text-muted); margin-bottom:5px; }
+  .ci-tags { display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+  .tag {
+    font-size:9px;
+    padding:2px 6px;
+    border-radius:1px;
+    font-weight:500;
+    letter-spacing:0.03em;
+  }
+  .tag-fisc { background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.25); }
+  .tag-ind { background:rgba(251,191,36,0.12); color:#fbbf24; border:1px solid rgba(251,191,36,0.2); }
+  .tag-poly { background:rgba(34,211,165,0.12); color:#22d3a5; border:1px solid rgba(34,211,165,0.2); }
+  .tag-radio { background:rgba(245,166,35,0.12); color:#f5a623; border:1px solid rgba(245,166,35,0.2); }
+
+  /* MAP */
+  #map { flex:1; z-index:1; }
+
+  /* DETAIL PANEL */
+  #detail {
+    width:340px;
+    flex-shrink:0;
+    background:var(--panel);
+    border-left:1px solid var(--panel-border);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    transform:translateX(100%);
+    transition:transform 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  #detail.open { transform:translateX(0); }
+  #detail-close {
+    position:absolute;
+    top:12px; right:14px;
+    font-size:16px;
+    cursor:pointer;
+    color:var(--text-muted);
+    z-index:10;
+    background:var(--panel);
+    border:none;
+    padding:2px 6px;
+    border-radius:2px;
+  }
+  #detail-close:hover { color:var(--text); }
+  #detail-content { overflow-y:auto; flex:1; padding:18px 16px; position:relative; }
+  #detail-content::-webkit-scrollbar { width:4px; }
+  #detail-content::-webkit-scrollbar-thumb { background:var(--panel-border); }
+
+  .detail-section { margin-bottom:18px; }
+  .detail-section-title {
+    font-size:9px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color:var(--text-muted);
+    margin-bottom:8px;
+    padding-bottom:4px;
+    border-bottom:1px solid var(--panel-border);
+  }
+  .detail-titulo {
+    font-family:'Syne',sans-serif;
+    font-size:16px;
+    font-weight:800;
+    line-height:1.25;
+    color:var(--text);
+    margin-bottom:8px;
+  }
+  .detail-badge {
+    display:inline-block;
+    font-size:9px;
+    padding:3px 8px;
+    border-radius:1px;
+    margin-right:4px;
+    margin-bottom:4px;
+    font-weight:600;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+  }
+  .db-red { background:rgba(232,69,69,0.15); color:var(--accent-red); border:1px solid rgba(232,69,69,0.3); }
+  .db-blue { background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.25); }
+  .db-yellow { background:rgba(251,191,36,0.12); color:#fbbf24; border:1px solid rgba(251,191,36,0.2); }
+  .db-teal { background:rgba(34,211,165,0.12); color:#22d3a5; border:1px solid rgba(34,211,165,0.2); }
+
+  .kv-row { display:flex; gap:8px; margin-bottom:6px; font-size:11px; }
+  .kv-key { color:var(--text-muted); min-width:90px; flex-shrink:0; }
+  .kv-val { color:var(--text); line-height:1.4; }
+
+  .unit-card {
+    background:var(--tag-bg);
+    border:1px solid var(--panel-border);
+    border-radius:2px;
+    padding:10px 12px;
+    margin-bottom:8px;
+    cursor:pointer;
+    transition:border-color 0.15s;
+  }
+  .unit-card:hover { border-color:var(--accent-blue); }
+  .unit-card-name { font-family:'Syne',sans-serif; font-size:11px; font-weight:700; color:var(--text); margin-bottom:4px; }
+  .unit-card-meta { font-size:10px; color:var(--text-muted); line-height:1.5; }
+  .unit-card-link { font-size:10px; color:var(--accent-blue); text-decoration:none; display:inline-block; margin-top:4px; }
+  .unit-card-link:hover { text-decoration:underline; }
+
+  .resumen-text { font-size:11px; color:var(--text-dim); line-height:1.6; }
+
+  /* LEGEND */
+  #legend {
+    position:absolute;
+    bottom:24px;
+    right:360px;
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:3px;
+    padding:12px 14px;
+    z-index:800;
+    font-size:10px;
+    min-width:180px;
+    transition:right 0.25s;
+  }
+  #legend.shift { right:20px; }
+  .legend-title { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+  .legend-row { display:flex; align-items:center; gap:8px; margin-bottom:5px; color:var(--text-dim); }
+  .legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .legend-sq { width:10px; height:10px; border-radius:1px; flex-shrink:0; }
+
+  /* TOOLTIP overrides */
+  .leaflet-tooltip {
+    background:var(--panel) !important;
+    border:1px solid var(--panel-border) !important;
+    color:var(--text) !important;
+    font-family:'Inconsolata',monospace !important;
+    font-size:11px !important;
+    border-radius:2px !important;
+    padding:6px 10px !important;
+    box-shadow:0 4px 16px rgba(0,0,0,0.5) !important;
+  }
+  .leaflet-tooltip::before { display:none !important; }
+  .leaflet-popup-content-wrapper {
+    background:var(--panel) !important;
+    border:1px solid var(--panel-border) !important;
+    color:var(--text) !important;
+    border-radius:2px !important;
+    box-shadow:0 8px 32px rgba(0,0,0,0.6) !important;
+  }
+  .leaflet-popup-tip { background:var(--panel) !important; }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--panel-border); }
+
+  /* Toggle layers btn */
+  #layer-toggle {
+    position:absolute;
+    top:14px; left:338px;
+    z-index:900;
+    display:flex;
+    gap:6px;
+  }
+  .ltbtn {
+    font-family:'Syne',sans-serif;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:6px 12px;
+    border-radius:2px;
+    border:1px solid var(--panel-border);
+    background:var(--panel);
+    color:var(--text-dim);
+    cursor:pointer;
+    transition:all 0.15s;
+  }
+  .ltbtn:hover { color:var(--text); border-color:var(--text-dim); }
+  .ltbtn.on { background:var(--accent-blue); border-color:var(--accent-blue); color:#fff; }
+  .ltbtn.on-red { background:var(--accent-red); border-color:var(--accent-red); color:#fff; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="logo">Mapa de Conflictos × Fiscalizaciones</div>
+  <div class="sep"></div>
+  <div class="subtitle">
+    INDH — Conflictos Socioambientales &nbsp;·&nbsp; SNIFA — Fiscalizaciones Energía 2017–2023<br>
+    Cruce geoespacial: radio 5 km y punto-en-polígono
+  </div>
+  <div class="stats">
+    <div class="stat-item">
+      <div class="stat-num" style="color:var(--accent-red)">26</div>
+      <div class="stat-label">Conflictos INDH</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" style="color:var(--accent-blue)">37</div>
+      <div class="stat-label">Unid. Fiscalizables</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" style="color:var(--accent-teal)">489</div>
+      <div class="stat-label">Fiscalizaciones</div>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="sidebar">
+    <div id="filters">
+      <div class="filter-group">
+        <span class="filter-label">Método de coincidencia</span>
+        <div class="filter-chips">
+          <div class="chip active" id="f-all" onclick="setFilter('match','all')">Todos</div>
+          <div class="chip" id="f-poly" onclick="setFilter('match','dentro_poligono')">Polígono</div>
+          <div class="chip" id="f-radio" onclick="setFilter('match','radio_5km')">Radio 5 km</div>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Territorio Indígena</span>
+        <div class="filter-chips">
+          <div class="chip active" id="f-ti-all" onclick="setFilter('ti','all')">Todos</div>
+          <div class="chip" id="f-ti-yes" onclick="setFilter('ti','True')">Con TI</div>
+          <div class="chip" id="f-ti-no" onclick="setFilter('ti','False')">Sin TI</div>
+        </div>
+      </div>
+    </div>
+    <div id="list-header">
+      <strong id="list-count">26 conflictos</strong>
+      <span>ordenados por fiscalizaciones</span>
+    </div>
+    <div id="conflict-list"></div>
+  </div>
+
+  <div id="map"></div>
+
+  <div id="detail">
+    <div id="detail-content">
+      <button id="detail-close" onclick="closeDetail()">✕</button>
+      <div id="detail-inner"></div>
+    </div>
+  </div>
+</div>
+
+<div id="layer-toggle">
+  <button class="ltbtn on-red" id="btn-conflicts" onclick="toggleLayer('conflicts')">● Conflictos</button>
+  <button class="ltbtn on" id="btn-fisc" onclick="toggleLayer('fisc')">● Fiscalizaciones</button>
+  <button class="ltbtn on" id="btn-polys" onclick="toggleLayer('polys')">⬡ Polígonos</button>
+</div>
+
+<div id="legend">
+  <div class="legend-title">Referencias</div>
+  <div class="legend-row"><div class="legend-dot" style="background:#e84545;border:2px solid #ff6b6b;"></div>Conflicto INDH (punto)</div>
+  <div class="legend-row"><div class="legend-sq" style="background:rgba(232,69,69,0.15);border:2px solid #e84545;"></div>Conflicto INDH (polígono)</div>
+  <div style="margin:6px 0 4px;border-top:1px solid #1e2330;"></div>
+  <div class="legend-row"><div class="legend-dot" style="background:#22d3a5;border:2px solid #22d3a5;width:8px;height:8px;"></div>Central termoeléctrica</div>
+  <div class="legend-row"><div class="legend-dot" style="background:#3b82f6;border:2px solid #3b82f6;width:8px;height:8px;"></div>Central hidroeléctrica</div>
+  <div class="legend-row"><div class="legend-dot" style="background:#fbbf24;border:2px solid #fbbf24;width:8px;height:8px;"></div>Parque solar</div>
+  <div class="legend-row"><div class="legend-dot" style="background:#a78bfa;border:2px solid #a78bfa;width:8px;height:8px;"></div>Línea transmisión</div>
+  <div class="legend-row"><div class="legend-dot" style="background:#f97316;border:2px solid #f97316;width:8px;height:8px;"></div>Subestación / Otro</div>
+</div>
+
+<script>
+const CONFLICTS = [{"id": "29701", "titulo": "Central hidroeléctrica San Pedro", "ano": "2007", "localidad": "Los Lagos y Panguipulli, Región de Los Ríos", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "True", "lat": -39.75482898513573, "lon": -72.54539780755181, "n_fiscalizaciones": 7, "subcategorias": "Central hidroeléctrica de represa", "unidades": "HIDRO SAN PEDRO", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-72.60058694024224, -39.74410700226745], [-72.5985270037188, -39.77234744407262], [-72.48935036797661, -39.765354394809826], [-72.49312691826958, -39.73750709939304]], "resumen": "En octubre del 2007, la empresa Colbún presentó al SEIA, mediante un Estudio de Impacto Ambiental (EIA), el proyecto Central Hidroeléctrica San Pedro. El objetivo del proyecto era la generación de energía eléctrica mediante el aprovechamiento de las aguas del río San Pedro hasta un caudal de 420 metros, con una potencia eléctrica instalada de aproximadamente 144 MW. Con este diseño se obtendría un..."}, {"id": "26657", "titulo": "Centrales hidroeléctricas Statkraft en el Río Pilmaiquén", "ano": "2007", "localidad": "Río Bueno, San Pablo y Puyehue", "causa": "Uso y/o contaminación de recursos naturales", "territorio_indigena": "True", "lat": -40.59120640365139, "lon": -72.74761756653409, "n_fiscalizaciones": 1, "subcategorias": "Central hidroeléctrica de represa", "unidades": "CH RUCATAYO", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-72.91793428365584, -40.52047528590853], [-72.85682283346053, -40.47530968200436], [-72.721381965135, -40.57330390833899], [-72.57804467346962, -40.65058025664228], [-72.63228975240584, -40.70629921619507], [-72.77923189107771, -40.621270072819115]], "resumen": "La presencia de las Centrales Hidroeléctricas Osorno y Los Lagos en el Río Pilmaiquen –Río de significación cultural y espiritual Mapuche-, es un conflicto interregional que se emplaza entre las comunas de Río Bueno en la Región de Los Ríos, y San Pablo y Puyehue en la Región de Los Lagos. Durante 2007, la Empresa Eléctrica Pilmaiquén S.A (ligada al presidente de la Sofofa, Andrés Concha; a su ex ..."}, {"id": "44758", "titulo": "Vertedero Municipal la Chimba", "ano": "2015", "localidad": "Sector La Chimba, específicamente se encuentra en Patricio Infante", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -23.5483, "lon": -70.3843, "n_fiscalizaciones": 1, "subcategorias": "Línea de transmisión", "unidades": "LINEA DE ALIMENTACION A PLANTA DESALADORA DE ANTOFAGASTA", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "El año 2019 se cierra el vertedero municipal \"La Chimba\" por encontrarse inserto en medio de sectores residenciales, siendo un riesgo para la salud ambiental y pública. Se abre el relleno sanitario \"Chaqueta Blanca\", sin embargo este no recibe escombros. Entre distintos episodios de contaminación como quemas de basura, microbasurales ilegales y presencia de vectores, el año 2022 (junio) ocurre una..."}, {"id": "42", "titulo": "Central termoeléctrica Punta Colorada", "ano": "2007", "localidad": "La Higuera", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -29.366934910844716, "lon": -71.04460190644932, "n_fiscalizaciones": 6, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL TERMICA Y PARQUE EOLICO PUNTA COLORADA", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-71.05876397004795, -29.366345911617813], [-71.05588864198398, -29.37386319661488], [-71.04086827150059, -29.37045991744376], [-71.03241394868564, -29.36877693515276], [-71.0331435095377, -29.363391204874038], [-71.03885125032139, -29.363278999130802], [-71.04533146730137, -29.364214043213384], [-71.05155419221592, -29.36514907871029]], "resumen": "Según lo consignado por la Compañía Barrick Chile Generación Limitada, filial en Chile de la transnacional canadiense Barrick Gold Inc., la Central Termoeléctrica Punta Colorada, ubicada en la Quebrada de los Choros, en La Higuera, tiene como fin proporcionar energía eléctrica de respaldo a sus yacimientos mineros Pascua Lama (Chile y Argentina) y Veladero (Argentina), por lo que no funcionará per..."}, {"id": "66", "titulo": "Planta de  paneles MDP Teno y línea de transmisión eléctrica", "ano": "2010", "localidad": "Teno, Región del Maule", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "False", "lat": -34.8703, "lon": -71.1664, "n_fiscalizaciones": 3, "subcategorias": "Central termoeléctrica; Parque solar", "unidades": "CENTRAL DE GAS TENO | PFV RTN SOLAR", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "En Marzo de 2010 ingresó a evaluación ambiental el proyecto Planta de Paneles MDP Teno. La oposición de los vecinos de la comuna a este proyecto surge por considerarla negativa para las actividades de cultivos orgánicos presentes en la zona, varios de los cuales ya cuentan con certificación ambiental. Otro argumento es que la comunidad no tuvo la oportunidad de participar del proceso de elaboració..."}, {"id": "7428", "titulo": "Terminal Oxiquim", "ano": "2012", "localidad": "Bahía de Quinteros", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -32.7731, "lon": -71.4936, "n_fiscalizaciones": 134, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL QUINTERO | COMPLEJO TERMOELECTRICO VENTANAS", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Fecha: 13-03-2017 Medio: Aqua.cl La Confederación Nacional de Federaciones de Pescadores Artesanales de Chile (Confepach), que preside Marcelo Soto, manifestó su 'fuerte rechazo' a la resolución del Servicio de Evaluación Ambiental (SEA) de la Región de Valparaíso que aprobó el proyecto 'Terminal Multipropósito Oxiquim' en la bahía de Quintero, con una inversión de US$126,1 millones.De esta forma,..."}, {"id": "7424", "titulo": "Derrame Río Aconcagua", "ano": "2011", "localidad": "Río Aconcagua", "causa": "Uso y/o contaminación de recursos naturales", "territorio_indigena": "False", "lat": -32.8264, "lon": -70.5895, "n_fiscalizaciones": 1, "subcategorias": "Subestación", "unidades": "SUBESTACION SECCIONADORA NUEVA SAN RAFAEL 110 KV", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Fecha: 26-02-2016 Medio: El Mercurio El impacto en el abastecimiento de agua potable, daños a la agricultura y el tiempo y procedimientos que exigirá la limpieza del sector afectado fueron los tópicos que abordó el Comité Operativo de Emergencia activado en Los Andes tras el derrame de 50 m {+3} de concentrado de cobre al río Blanco. Así lo explicó el alcalde de Los Andes, Mauricio Navarro. El acc..."}, {"id": "7425", "titulo": "Derrame en bahía de Quintero", "ano": "2014", "localidad": "Quintero", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -32.7588, "lon": -71.51, "n_fiscalizaciones": 134, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL QUINTERO | COMPLEJO TERMOELECTRICO VENTANAS", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Fecha: 13-08-2015 Medio: Diario Financiero Online El ministro del Medio Ambiente, Pablo Badenier, visitó la bahía de Quintero para evaluar en terreno la magnitud del derrame de petróleo registrado en la zona, emergencia que se habría registrado producto de una fisura en el casco del buque tanque \"Doña Carmela\", fletado por la empresa Agunsa, mientras cargaba combustible del tipo IFO 380 en el Fond..."}, {"id": "7423", "titulo": "Línea de Transmisión Cardones-Polpaico Tramo Región Valparaíso", "ano": "2014", "localidad": "Entre Cardones y Polpaico", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "False", "lat": -32.774125937828416, "lon": -71.17382377185629, "n_fiscalizaciones": 5, "subcategorias": "Línea de transmisión; Parque solar", "unidades": "CENTRAL SOLAR DOÑA CARMEN | PARQUE FOTOVOLTAICO RUCASOL | PARQUE SOLAR SAMANTHA - TIL TIL | PROYECTO LINEA 2X110KV A SUBESTACIÓN MAYACA", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-70.89961650429672, -33.162826431110865], [-70.94630839882797, -33.07886486299819], [-71.29375102578109, -32.984456209854116], [-71.21135356484359, -32.77455415716215], [-71.27315166054672, -32.57584288339228], [-71.26765849648422, -32.44382007600187], [-71.37202861367172, -32.41252313448853], [-71.22783305703109, -32.44382007600187], [-71.24008298204228, -32.58260121965547], [-71.1708547922583, -32.793223141327914], [-71.25847794164434, -32.974732640246216], [-70.92476822484747, -33.06224642170152]], "resumen": "Fecha: 02-05-2016 Medio: El Diario Financiero El futuro de otro proyecto de inversión sería zanjado en los tribunales de justicia. Comunidades opositoras a la construcción de la línea de transmisión Cardones-Polpaico, que desarrolla la colombiana ISA y que tiene una inversión de US$ 1.000 millones, recurrieron a la Corte Suprema para frenar la iniciativa. Aunque no tuvieron éxito, desde el Comité ..."}, {"id": "7422", "titulo": "Termoeléctrica Nueva Era", "ano": "2015", "localidad": "Concón camino a Quilliota, Región de Valparaíso", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "False", "lat": -32.926, "lon": -71.4943, "n_fiscalizaciones": 21, "subcategorias": "Central termoeléctrica", "unidades": "PROYECTO RESPALDO ELECTRICO COLMITO", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Fecha: 17-12-2005 Medio: El Mercurio _Valparaíso El ingreso a tramitación ambiental de la central de ciclo combinado \"Nueva Era\" de Enap , no dejó indiferente al alcalde de Concón, Óscar Sumonte, quien afirmó que está en alerta a la espera de que los detalles de la iniciativa sean de carácter público para analizarlos a fondo y plantear las observaciones correspondientes. Existen varias aprensiones..."}, {"id": "57", "titulo": "Dunas de Concón", "ano": "1993", "localidad": "Concón, Región de Valparaíso", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "False", "lat": -32.9239, "lon": -71.5235, "n_fiscalizaciones": 21, "subcategorias": "Central termoeléctrica", "unidades": "PROYECTO RESPALDO ELECTRICO COLMITO", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "En 1993, debido a la creciente necesidad de proteger el medio ambiente, el gobierno del Presidente Patricio Aylwin firmó el Decreto Supremo 481, que decreta como Monumento Nacional a 50 de las hectáreas que formaban parte del denominado Campo Dunar de Concón. Sin embargo, ese mismo año, cediendo a presiones de la familia Sosa, propietarios del terreno, deshicieron el decreto dejando sólo 12 hectár..."}, {"id": "54", "titulo": "Central Termoeléctrica Campiche", "ano": "2008", "localidad": "Puchuncaví, Región de Valparaíso", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -32.722, "lon": -71.4117, "n_fiscalizaciones": 1, "subcategorias": "Central termoeléctrica", "unidades": "MANEJO Y DISPOSICION DE RISES DE COMBUSTION DEL COMPLEJO TERMOELECTRICO VENTANAS", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "El 1 de agosto de 2007, se presenta el proyecto de la Central Termoeléctrica Campiche, inversión de US$500 millones que corresponde a la construcción y operación de una unidad generadora termoeléctrica diseñada para consumir combustibles sólidos. La central tendría una potencia total de 270 MW. El sector en el que se emplazaría el proyecto corresponde a Quintero, zona declarada “saturada” para PM1..."}, {"id": "52", "titulo": "Fundición Ventanas", "ano": "1990", "localidad": "Ventanas, Puchuncaví, Región de Valparaíso", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -32.7598, "lon": -71.506, "n_fiscalizaciones": 134, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL QUINTERO | COMPLEJO TERMOELECTRICO VENTANAS", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "La construcción de Fundición Ventanas se inició a fines de 1950 y fue inaugurado en 1964. Se eligió ese emplazamiento debido a la disponibilidad de agua y cercanía con los puertos de Quintero y Valparaíso para el embarque de sus productos, y dada su relativa equidistancia con los centros y proyectos mineros de esa época. La compañía, que en un primer momento pertenecía a la Empresa Nacional de Min..."}, {"id": "50", "titulo": "Usurpación de aguas en Petorca, Cabildo y La Ligua", "ano": "2002", "localidad": "Petorca y La Ligua, Región de Valparaíso", "causa": "Uso y/o contaminación de recursos naturales", "territorio_indigena": "False", "lat": -32.4545, "lon": -71.2326, "n_fiscalizaciones": 1, "subcategorias": "Parque solar", "unidades": "CENTRAL SOLAR DOÑA CARMEN", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Las comunas de La Ligua, Cabildo y Petorca son reconocidos sectores agrícolas que presentan un alto grado de déficit en recurso hídrico. Los ríos Ligua y Petorca han sufrido enormes presiones y las napas subterráneas se encuentran agotadas. Uno de las razones que esgrimen organizaciones ambientalistas es que empresarios han construido drenes para acarrear agua de forma impropia a sus explotaciones..."}, {"id": "116", "titulo": "Galpón Antofagasta Terminal Internacional", "ano": "2006", "localidad": "Antofagasta, Región de Antofagasta", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -23.6509, "lon": -70.3975, "n_fiscalizaciones": 2, "subcategorias": "Línea de transmisión", "unidades": "RED DE ALUMBRADO PÚBLICO NUEVO PASEO MATTA | RED DE ALUMBRADO PÚBLICO PLAZA INÉS DE SUÁREZ", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "La región de Antofagasta ha debido implementar infraestructura portuaria adecuada para solventar la alta demanda por el transporte de minerales. Es así como el año 2004 fue aprobado por la autoridad ambiental el mejoramiento y ampliación de galpones en el Terminal Internacional, con mayor capacidad de recepción, acopio y embarque de productos. Dichas instalaciones se encuentran en el centro de la ..."}, {"id": "71", "titulo": "Central termoeléctrica Bocamina II", "ano": "2006", "localidad": "Coronel, Región del Bío-Bío", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -37.0341, "lon": -73.1405, "n_fiscalizaciones": 67, "subcategorias": "Central termoeléctrica; Línea de transmisión", "unidades": "CT BOCAMINA | CT SANTA MARIA | LAT CORONEL-CHARRUA", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "El proyecto corresponde a la construcción de una Segunda Unidad generadora de electricidad de 350 MW de potencia instalada, adyacente al sitio industrial de la Central Bocamina, comuna de Coronel. La planta se encuentra a orillas del mar, en medio de un circuito de poblaciones de pescadores artesanales. Bocamina II consiguió su calificación ambiental mediante un Estudio de Impacto Ambiental (EIA) ..."}, {"id": "75", "titulo": "Proyecto central hidroeléctrica Angostura (PCH-Angostura)", "ano": "2008", "localidad": "Santa Bárbara, Región del Bío-Bío", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "True", "lat": -37.658, "lon": -72.0167, "n_fiscalizaciones": 1, "subcategorias": "Central hidroeléctrica de pasada", "unidades": "CENTRAL HIDROELECTRICA DE PASADA QUILACO", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "En 2008 se proyecta la Instalación de una nueva central hidroeléctrica en el Biobío donde ya operaban Pangue y Ralco, territorios pertenecientes a comunidades Mapuche-Pehuenche. En septiembre del mismo año la iniciativa se somete al Sistema de Evaluación de Impacto Ambiental. El proyecto consiste en una central de embalse que se encontrará en el curso medio del río Biobío, está diseñado para un ca..."}, {"id": "114", "titulo": "Central de Enegía Biomasa Mulchén", "ano": "2013", "localidad": "Mulchén, Región del Bío-Bío", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "True", "lat": -37.7222, "lon": -72.2374, "n_fiscalizaciones": 1, "subcategorias": "Línea de transmisión", "unidades": "LTE ANGOSTURA-MULCHEN", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "El proyecto termoeléctrico “Central Energía Biomasa Mulchén”, contempla la instalación de una caldera que utiliza como combustible biomasa forestal para generar 20,0 MW de potencia eléctrica en un turbogenerador. El 90% de esta potencia será inyectada al Sistema Interconectado Central (SIC). Esta iniciativa pretende tener una vida útil de 30 años. Los titulares del proyecto presentaron una Declara..."}, {"id": "12422", "titulo": "Tiltil, patio trasero de Santiago", "ano": "2010", "localidad": "Rungue , Montenegro y Huertos Familiares", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -33.01170996737149, "lon": -70.82257418469787, "n_fiscalizaciones": 4, "subcategorias": "Parque solar", "unidades": "PARQUE FOTOVOLTAICO RUCASOL | PARQUE SOLAR SAMANTHA - TIL TIL | PFV LITRE DEL VERANO", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-70.90909310241591, -33.18201610662231], [-70.87064095397841, -33.18259078317877], [-70.85004158874403, -33.19580730357425], [-70.8424884881581, -33.184314790231994], [-70.83218880554091, -33.18488945171092], [-70.81570931335341, -33.18891197651648], [-70.80540963073622, -33.18488945171092], [-70.79442330261122, -33.16419926396342], [-70.7930500115956, -33.15212773236647], [-70.77863045593153, -33.14695371018408], [-70.77725716491591, -33.13430481581198], [-70.77382393737685, -33.12452942153186], [-70.75528450866591, -33.09807289821373], [-70.74979134460341, -33.084841649260454], [-70.74773140807997, -33.065278764787045], [-70.75116463561903, -33.05204258238976], [-70.7582701672797, -33.0467250339863], [-70.7605017651801, -33.0412570042724], [-70.76101674931095, -33.03722771253836], [-70.76204671757267, -33.03319823651949], [-70.7550086011176, -33.025714435033265], [-70.75140371220158, -33.01952542685931], [-70.75346364872502, -33.011608620313886], [-70.7582701672797, -33.00585049639], [-70.76015844242619, -33.000379930476534], [-70.76221837894963, -32.99447709732371], [-70.76702489750431, -32.987277985911184], [-70.77131643192814, -32.984398176929986], [-70.77595128910588, -32.98583809316408], [-70.78588692630234, -32.98758443881456], [-70.79138009036484, -32.97923276294373], [-70.78485695804062, -32.96915210203533], [-70.7783338257164, -32.95993449091194], [-70.76803414309921, -32.955613404656724], [-70.76425759280625, -32.94553004842888], [-70.76872078860703, -32.936886256238786], [-70.77252770871871, -32.93764605526534], [-70.77433015317672, -32.93526888471129], [-70.77484513730758, -32.93440444321395], [-70.77750588865035, -32.93339591745571], [-70.7802524706816, -32.93310776512698], [-70.78420068235152, -32.93353999326808], [-70.78754807920211, -32.93440444321395], [-70.7894363543486, -32.93498073848424], [-70.79252625913375, -32.93498073848424], [-70.79432870359176, -32.93462055438034], [-70.79767610044235, -32.93339591745571], [-70.8007660052275, -32.932819611859514], [-70.80342675657027, -32.932459418955155], [-70.8073749682402, -32.93224330250852], [-70.81226731748336, -32.93231534138273], [-70.8157863757109, -32.932459418955155], [-70.81964875669235, -32.93238738019828], [-70.82428361387008, -32.93209922458408], [-70.82763101072067, -32.931666989402736], [-70.82909013242477, -32.931666989402736], [-70.84265138120406, -32.929649863964144], [-70.85020448179, -32.930802512703934], [-70.86136247129195, -32.93339591745571], [-70.85140611142867, -32.94823449327036], [-70.84900285215133, -32.95356424753018], [-70.84745789975875, -32.957165250909995], [-70.86187745542281, -32.95529274746363], [-70.86582566709274, -32.955868906595896], [-70.86754228086227, -32.958173505563025], [-70.87114716977828, -32.96350266048039], [-70.87286378354781, -32.96724727975412], [-70.90153123349899, -32.9722878627393], [-70.92350388974899, -32.97055969526272], [-70.93861009092086, -32.97286391105064], [-70.94822312803024, -32.975744096249244], [-70.95852281064742, -32.98956767757909], [-70.96195603818649, -33.00741993292075], [-70.95783616513961, -33.02008708388002], [-70.9571495196318, -33.05635112958775], [-70.94753648252242, -33.085696802192636], [-70.93998338193649, -33.10237919155744], [-70.93586350888961, -33.1190584148095], [-70.92213059873336, -33.15068272507136], [-70.92144395322555, -33.15815589701558]], "resumen": "La zona norte de la Región Metropolitana, principalmente la comuna de Tiltil, es considerada por sus vecinos como el “patio trasero” de la ciudad de Santiago. Esto, dado que las localidades de Rungue y Montenegro han sido sistemáticamente afectadas por la concentración de proyectos: una chanchería (Porkland), un relleno sanitario (KDM), una planta de tratamiento de aguas servidas y acopio de resid..."}, {"id": "1", "titulo": "Pozos de extracción de agua en el Parque Nacional Lauca", "ano": "1992", "localidad": "Parque Nacional Lauca,  UTM N 7987580, E 438319 ", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "True", "lat": -18.457025415112174, "lon": -69.20261928150619, "n_fiscalizaciones": 2, "subcategorias": "Línea de transmisión", "unidades": "ELECTRIFICACION GENERAL LAGOS", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-69.11811351184127, -18.116965614425855], [-69.11979888206673, -18.11291648621059], [-69.1342184377308, -18.111937554600516], [-69.14760802513314, -18.111937554600516], [-69.15996764427376, -18.12074774211676], [-69.16511748558236, -18.126294669799545], [-69.18091033226204, -18.130536319417967], [-69.20803282982064, -18.131515147036996], [-69.24099181419564, -18.130862595899377], [-69.24923156028939, -18.136735468519387], [-69.25335143333626, -18.143586904029743], [-69.2605612111683, -18.14750188950528], [-69.26983092552376, -18.14750188950528], [-69.29317687278939, -18.129883764629973], [-69.30072997337533, -18.12564209919528], [-69.33059905296517, -18.124663238727024], [-69.34982512718392, -18.123031792448984], [-69.36046813255501, -18.120095150834448], [-69.39068053489876, -18.101821607671976], [-69.41539977318001, -18.08224069716789], [-69.45522521263314, -18.080935225416855], [-69.49367736107064, -18.09529488042635], [-69.53212950950814, -18.090073323703933], [-69.55410216575814, -18.07179665127872], [-69.58294127708626, -18.056129417701033], [-69.60766051536751, -18.05482375184017], [-69.63100646263314, -18.07179665127872], [-69.64473937278939, -18.069185542724245], [-69.65847228294564, -18.13575667010738], [-69.63649962669564, -18.163160954455776], [-69.65297911888314, -18.21404321441944], [-69.62139342552376, -18.2649106098395], [-69.59804747825814, -18.25578166066751], [-69.58294127708626, -18.20491159461909], [-69.56920836693001, -18.17359955120638], [-69.53212950950814, -18.167075501373926], [-69.51290343528939, -18.177513864060582], [-69.50878356224251, -18.2075206777001], [-69.51427672630501, -18.220565506816815], [-69.51839659935189, -18.298813931055065], [-69.51565001732064, -18.331407023343843], [-69.53624938255501, -18.396574772830988], [-69.52938292747689, -18.47344101611272], [-69.49505065208626, -18.46041525954611], [-69.47994445091439, -18.469533392985504], [-69.45110533958626, -18.46041525954611], [-69.44011901146126, -18.48255845714841], [-69.42775939232064, -18.481255995256788], [-69.42226622825814, -18.49688488465144], [-69.41677306419564, -18.538554948423798], [-69.40029357200814, -18.539856974301372], [-69.39068053489876, -18.57500792020578], [-69.36870787864876, -18.580214851815782], [-69.33849547630501, -18.62707007397112], [-69.30416320091439, -18.65309517557286], [-69.26845763450814, -18.6817181788557], [-69.25609801536751, -18.71293775989458], [-69.23687194114876, -18.732447072982534], [-69.21764586693001, -18.751954133620554], [-69.22176573997689, -18.77535963033515], [-69.23549865013314, -18.780560410609308], [-69.24785826927376, -18.86245150111412], [-69.26021788841439, -18.884542255481353], [-69.24923156028939, -18.891038981901914], [-69.23549865013314, -18.883242879954587], [-69.22588561302376, -18.90143321982546], [-69.20528624778939, -18.906630096699626], [-69.19429991966439, -18.885841620928026], [-69.18056700950814, -18.880644098663108], [-69.16958068138314, -18.884542255481353], [-69.15584777122689, -18.91182681213175], [-69.14623473411751, -18.935210032719276], [-69.13250182396126, -18.936509004582014], [-69.14348815208626, -18.95079702809945], [-69.12288878685189, -18.965083828287355], [-69.11327574974251, -18.984563855646474], [-69.10503600364876, -19.005340040333273], [-69.08306334739876, -19.005340040333273], [-69.02126525169564, -19.0027431590862], [-68.96633361107064, -18.985862443155348], [-68.97457335716439, -18.94690041570184], [-68.98418639427376, -18.932612058685105], [-68.97182677513314, -18.917023366084088], [-68.96633361107064, -18.89493689676234], [-68.97594664818001, -18.87674585113988], [-68.97182677513314, -18.852054844816433], [-69.00066588646126, -18.788361280024287], [-68.95672057396126, -18.78966138980294], [-68.97869323021126, -18.7389496768996], [-68.97869323021126, -18.715539131709225], [-68.98830626732064, -18.70643415533351], [-68.98143981224251, -18.690824484627793], [-68.99242614036751, -18.66870832170228], [-69.00753234153939, -18.650492844878205], [-69.02263854271126, -18.634878023104594], [-69.0301916432972, -18.63162475456101], [-69.03774474388314, -18.62251527133729], [-69.0356848073597, -18.611453099853456], [-69.02813170677376, -18.60885013142727], [-69.02881835228158, -18.59843785959263], [-69.01165221458626, -18.59908864524111], [-69.01439879661751, -18.58216741016359], [-69.01645873314095, -18.570451724597014], [-69.00684569603158, -18.522278787957518], [-69.01165221458626, -18.515116786501448], [-69.0086523764644, -18.507718998167753], [-69.00796573095658, -18.49957964443381], [-69.0089956992183, -18.487369888460353], [-69.00727908544877, -18.484113806578872], [-69.00367419653276, -18.482811356505515], [-69.00521914892533, -18.475647704214914], [-69.01586215429643, -18.467506826980838], [-69.02410190039018, -18.46050536357967], [-69.02599017553666, -18.460668191554294], [-69.02993838720658, -18.45562045251555], [-69.02787845068315, -18.447478625209826], [-69.028393434814, -18.44585021342939], [-69.03131167822221, -18.44585021342939], [-69.03474490576127, -18.44715294408876], [-69.03955142431596, -18.441453424517455], [-69.04040973120073, -18.434776603991942], [-69.04725630758264, -18.426494659449162], [-69.04931624410608, -18.412162356944556], [-69.04588301656702, -18.38349417202076], [-69.05480940816858, -18.381539349352003], [-69.0616758632467, -18.371764903606735], [-69.04931624410608, -18.366551639410233], [-69.05480940816858, -18.349607443293166], [-69.05206282613733, -18.338527647037218], [-69.04244978902796, -18.327447140540134], [-69.03832991598108, -18.321580702630552], [-69.04794295309046, -18.311150988589368], [-69.05892928121546, -18.308543461889954], [-69.07678206441858, -18.291593581449373], [-69.07128890035608, -18.251167948719747], [-69.06579573629358, -18.240081856776396], [-69.07472212789514, -18.221820870273227], [-69.10356123922327, -18.209428395174903], [-69.12347395894983, -18.18920720085056], [-69.13789351461389, -18.17420286367366], [-69.14819319723108, -18.163764302996114], [-69.14475996969202, -18.1559349729869], [-69.14064009664514, -18.14353781630835], [-69.13510274478654, -18.139020137635384], [-69.12892293521622, -18.13021086982482], [-69.12892293521622, -18.124337778212247], [-69.12136983463029, -18.124337778212247]], "resumen": "Durante los últimos años han habido fuertes presiones para trasvasijar y desviar aguas desde el lago Chungará, la Laguna Cotacotani y los humedales altoandinos (bofedales) con el fin de abastecer la creciente agricultura del valle de Azapa, aumentar el potencial eléctrico de la central Chapiquiña y suministrar agua potable a la zona costera de Arica. En 1966 el Estado de Chile inició el bombeo del..."}, {"id": "12426", "titulo": "Desafectación del Parque Nacional Lauca", "ano": "2010", "localidad": "Parque Nacional Lauca, UTM N 7987580, E 438319", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "True", "lat": -18.263831532562783, "lon": -69.42978303410703, "n_fiscalizaciones": 2, "subcategorias": "Línea de transmisión", "unidades": "ELECTRIFICACION GENERAL LAGOS", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-69.11760943581464, -18.128942323030092], [-69.11760943581464, -18.123069188848657], [-69.11893981148603, -18.12156008782723], [-69.12310259987714, -18.119683890039692], [-69.12657874276044, -18.11894972021527], [-69.14400237252119, -18.118990507508496], [-69.14863722969892, -18.119602315766763], [-69.15215628792646, -18.121029860055817], [-69.15700572182539, -18.124251988663307], [-69.16621272307867, -18.132977170497178], [-69.1730791781568, -18.13615829585631], [-69.18252055388922, -18.138115882708355], [-69.2411404323077, -18.138223281535538], [-69.24697691912411, -18.141159618928672], [-69.25453001971005, -18.14898961091411], [-69.26070982928036, -18.15388317780312], [-69.2682629298663, -18.155188105830334], [-69.2792492579913, -18.15192576749052], [-69.29744536394833, -18.134634357775056], [-69.30431181902645, -18.13202418515643], [-69.34036070818661, -18.131371635917247], [-69.36130339617489, -18.128435134225565], [-69.36679656023739, -18.125824869133023], [-69.40662086777064, -18.094581836550528], [-69.41314400009486, -18.08968661177441], [-69.42413032821986, -18.086096693439558], [-69.43786323837611, -18.08544397312232], [-69.45296943954799, -18.08968661177441], [-69.45674598984095, -18.0913183685482], [-69.46120918564174, -18.09001296434361], [-69.46738899521205, -18.09262376303668], [-69.47631538681361, -18.09295011014064], [-69.4814652281222, -18.099803259021932], [-69.48730171493861, -18.102413911940058], [-69.49313820175502, -18.10339289675963], [-69.4976013975558, -18.100455925896643], [-69.50618446640345, -18.10176125235579], [-69.51785744003627, -18.09751890582466], [-69.55214843463636, -18.076616093367523], [-69.56450805377699, -18.073025907642407], [-69.57412109088636, -18.063560520682145], [-69.60261687946058, -18.05735878370472], [-69.61085662555433, -18.060296475874857], [-69.62218627643324, -18.069435648503728], [-69.63145599078871, -18.076616093367523], [-69.63797912311293, -18.076942470247214], [-69.64244231891371, -18.074005056485017], [-69.64793548297621, -18.074657819346342], [-69.64896545123793, -18.078900718781448], [-69.65033874225355, -18.08249078434811], [-69.64930877399183, -18.085754416583377], [-69.64930877399183, -18.088365278661378], [-69.65136871051527, -18.092934193791038], [-69.65239867877699, -18.09750298988976], [-69.65171203326918, -18.101745336806058], [-69.65342864703871, -18.10500861071998], [-69.65514526080824, -18.111534976243195], [-69.65754852008558, -18.11708219577536], [-69.65926513385511, -18.12295553081774], [-69.66235503864027, -18.129154948478394], [-69.66304168414808, -18.13470160970586], [-69.66235503864027, -18.137311742376443], [-69.65892181110121, -18.145794404535845], [-69.65583190631605, -18.149383099254127], [-69.64518890094496, -18.156560267634607], [-69.6417556734059, -18.159822519441626], [-69.6417556734059, -18.16602063002224], [-69.63935241412855, -18.172544719275468], [-69.63935241412855, -18.181351852958738], [-69.64347228717543, -18.18820153846353], [-69.64523169294995, -18.19456939737614], [-69.64677664534253, -18.198809389186486], [-69.64866492048901, -18.204190768703292], [-69.65158316389721, -18.209571982005933], [-69.65501639143628, -18.21430078978154], [-69.65518805281323, -18.217398904555417], [-69.64849325911206, -18.23419298802206], [-69.64660498396557, -18.237779863690523], [-69.6454033543269, -18.242018803177917], [-69.6428284336726, -18.246909758761856], [-69.64111181990307, -18.247887933362296], [-69.63905188337964, -18.248377018597765], [-69.6369919468562, -18.247072788244267], [-69.63390204207104, -18.2596255990238], [-69.63115546003979, -18.26402701914552], [-69.62772223250073, -18.26647220433343], [-69.62257239119214, -18.267450268764787], [-69.60832449690503, -18.2671242479], [-69.60283133284253, -18.266961237237982], [-69.59939810530346, -18.26451605893834], [-69.59699484602612, -18.261092751460964], [-69.59510657087964, -18.255713131927045], [-69.59476324812573, -18.248377018597765], [-69.59321829573315, -18.237779863690523], [-69.59253165022534, -18.22473632486997], [-69.59133002058667, -18.218703357439995], [-69.58669516340893, -18.21136568282971], [-69.5794853855769, -18.204190768703292], [-69.57605215803784, -18.198483239632232], [-69.57570883528393, -18.18592601778403], [-69.57452716039722, -18.18232868933441], [-69.56594409154957, -18.177762108477378], [-69.55684603857105, -18.175478773230154], [-69.535045043698, -18.174500191835815], [-69.52560366796558, -18.178088296788026], [-69.51547564672535, -18.18216559921916], [-69.51341571020191, -18.18232868933441], [-69.51084078954761, -18.186895150653335], [-69.50963915990894, -18.201083035300194], [-69.51084078954761, -18.21005179177953], [-69.513072387448, -18.219509252846418], [-69.51719226049488, -18.2289662000936], [-69.51824472313945, -18.259000109606088], [-69.52219293480937, -18.298446033541666], [-69.5239095485789, -18.315721173554174], [-69.523566225825, -18.323706268901205], [-69.51927469140117, -18.347496408312157], [-69.51996133690898, -18.36248577298833], [-69.53918741112773, -18.40288540089712], [-69.5378141201121, -18.45304593894389], [-69.52751443749492, -18.471933774449244], [-69.51721475487773, -18.474538829967948], [-69.50210855370585, -18.473236307154735], [-69.49798868065898, -18.466723544716416], [-69.48425577050273, -18.473236307154735], [-69.47052286034648, -18.475841342888263], [-69.45335672265117, -18.46476966777122], [-69.4444303310496, -18.4804000601943], [-69.4444303310496, -18.486912303201336], [-69.4334440029246, -18.483656212626148], [-69.42520425683085, -18.496029027654824], [-69.41422911194775, -18.536680983580652], [-69.2988782582562, -18.668929105702134], [-69.23845624937917, -18.737615591509513], [-69.2769097957219, -18.829149277046433], [-69.2357117642058, -18.859303375089723], [-69.18764692813522, -18.837989863890797], [-69.16361451009993, -18.910499551100568], [-69.08568033233229, -18.983107494282777], [-68.99452818485474, -18.946677764047458], [-69.0066303337722, -18.90507575073113], [-68.99620191604345, -18.8296883303547], [-69.0212001095228, -18.75557555852012], [-68.9897538937625, -18.75492131544965], [-69.02896242650729, -18.619301085785143], [-69.06504618506722, -18.598313471816112], [-69.05836882606593, -18.56959455097699], [-69.03855065437779, -18.565648188034018], [-69.04100118767434, -18.520708870589665], [-69.03124012619764, -18.452646897137104], [-69.0606918708499, -18.42642325903683], [-69.07679103419161, -18.389854663370947], [-69.07522757875313, -18.352016879238334], [-69.08817876119014, -18.342219753681945], [-69.07542827818986, -18.336017421359024], [-69.08003936481475, -18.306842416218405], [-69.06861199797095, -18.287037408214854], [-69.0931107168928, -18.2732219831189], [-69.10124020330687, -18.26631385800266], [-69.06822608909204, -18.251122245227045], [-69.10115750854709, -18.22396091201985], [-69.13822258350899, -18.190809900663247], [-69.14439550184932, -18.152049346733985]], "resumen": "El Parque Nacional Lauca, en la región de Arica y Parinacota, es una reserva natural creada en los años 80' para preservar la biodiversidad de la zona. La gran cantidad de vegetación altiplánica y la presencia de pumas, vicuñas, llamas, guanacos, ñandúes y flamencos chilenos hicieron que UNESCO decretara la zona como Reserva de la Biosfera en 1981. Durante muchos años este parque ha estado sometid..."}, {"id": "12428", "titulo": "Proyecto minero Pampa Hermosa", "ano": "2008", "localidad": "UTM N 7737130, E 452890", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "True", "lat": -20.92807106177791, "lon": -69.6660129819428, "n_fiscalizaciones": 5, "subcategorias": "Parque solar", "unidades": "PARQUE FOTOVOLTAICO CIELOS DE TARAPACA - POZO ALMONTE | PARQUE FOTOVOLTAICO GRANJA SOLAR | PLANTA FOTOVOLTAICA (ATACAMA SOLAR) - PICA | PLANTA SOLAR PINTADOS", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-69.90825062107058, -20.463320878035134], [-69.44133167575808, -20.467180722877515], [-69.41553559672127, -21.380661801322304], [-69.89893403422127, -21.401120844876687]], "resumen": "El proyecto minero Pampa Hermosa considera 200 kilómetros cuadrados de nuevas faenas, la ampliación de las Áreas Industriales de Nueva Victoria y Sur Viejo, así como el crecimiento del Campamento Iris. La vida útil del proyecto se estima en 30 años y la inversión alcanza a US$ 1.033 millones hasta la etapa de cierre del mismo. El proyecto contempla aumentar la producción de yodo en la planta de Nu..."}, {"id": "12434", "titulo": "Zona industrial de Mejillones (Zona de sacrificio)", "ano": "1990", "localidad": "Mejillones", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "False", "lat": -23.0555, "lon": -70.4345, "n_fiscalizaciones": 120, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL MEJILLONES | CENTRAL TERMICA ANDINO | CENTRAL TERMICA ATACAMA | INFRAESTRUCTURA ENERGETICA MEJILLONES", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Mejillones se ha convertido en la capital de la energía en la zona norte del país. Actualmente, su bahía alberga las centrales termoeléctricas Atacama, dual a gas natural de 396 MW de potencia máxima, propiedad de GasAtacama, y Mejillones, que opera con dos unidades a carbón de 166 MW y de 175 MW respectivamente, y una a gas natural de 250 MW, propiedad de Edelnor. En el 2011, además, comenzaron a..."}, {"id": "12440", "titulo": "Contaminación de Tocopilla (Zona de sacrificio)", "ano": "1990", "localidad": "Tocopilla", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -22.0836, "lon": -70.1963, "n_fiscalizaciones": 90, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL TOCOPILLA | TERMOELECTRICA NUEVA TOCOPILLA", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "En Chile hay 12 zonas saturadas de contaminación y Tocopilla es el caso más dramático. Ahí, sus habitantes llevan más de 30 años conviviendo con la polución generada por las empresas, que involucra arsénico, hierro, petcoke y hollín. Tocopilla es una comuna pequeña, conocida como la capital de las termoeléctricas, en cuyo radio urbano se emplazan las unidades de las dos empresas termoeléctricas qu..."}, {"id": "12446", "titulo": "Relleno Sanitario Iquique (Vertedero El Boro)", "ano": "2016", "localidad": "Sector El Boro, UTM N 7766623, E 388816", "causa": "Lugar de la exploración o explotación", "territorio_indigena": "False", "lat": -20.2344, "lon": -70.0872, "n_fiscalizaciones": 2, "subcategorias": "Central hidroeléctrica de pasada; Subestación", "unidades": "Central Generadora de Electricidad Cavancha | SUBESTACIÓN MOVISTAR CERRO DRAGÓN - IQUIQUE", "tipo_match": "radio_5km", "tiene_poligono": false, "poligono": null, "resumen": "Hace más de dos años, los 25 mil pobladores que residen en el sector de El Boro esperan una solución para el problema que enfrentan a raíz de las operaciones del vertedero donde eliminan sus desechos los municipios de Iquique y Alto Hospicio, el cual se encuentra próximo a sus casas. En esta última comuna funciona el relleno sanitario manejado por el municipio de Iquique, el que ha enfrentado proc..."}, {"id": "21059", "titulo": "Central termoeléctrica Guacolda", "ano": "1995", "localidad": "Huasco", "causa": "Residuos, emisiones e inmisiones", "territorio_indigena": "False", "lat": -28.467450823071378, "lon": -71.25528048434198, "n_fiscalizaciones": 18, "subcategorias": "Central termoeléctrica", "unidades": "CENTRAL HUASCO", "tipo_match": "dentro_poligono", "tiene_poligono": true, "poligono": [[-71.25459874344494, -28.472613323445184], [-71.25292504501965, -28.472141765860727], [-71.25251734924939, -28.471839967902092], [-71.2521954841676, -28.4719531422376], [-71.25150883865979, -28.471877692694065], [-71.25097239685681, -28.47082139342684], [-71.25060761643078, -28.47008575019872], [-71.2506290741029, -28.469368964690815], [-71.25213111115124, -28.46891625554884], [-71.25393355560925, -28.46806742067974], [-71.25457728577283, -28.467218578991755], [-71.25436270905163, -28.466822450537148], [-71.25271046829846, -28.465784964213732], [-71.25228131485608, -28.464464512343444], [-71.25384772492077, -28.463898599348372], [-71.25438416672375, -28.46314404397445], [-71.25528538895276, -28.46172923812831], [-71.25569308472302, -28.46172923812831], [-71.25740969849255, -28.462031064964663], [-71.2588044471803, -28.46361564171447], [-71.25886882019665, -28.464653149335042], [-71.25908339691784, -28.465351103276287], [-71.25957692337659, -28.466030189173058], [-71.25938380432751, -28.466313140342088], [-71.25878298950818, -28.466369730484995], [-71.25854695511487, -28.467463800624238], [-71.25856841278699, -28.46808628375092], [-71.2581392593446, -28.46823718819908], [-71.2573453254762, -28.467897652887654], [-71.25687325668957, -28.467803337329745], [-71.25625098419812, -28.46799196836138], [-71.2557789154115, -28.468312640342347], [-71.25554288101819, -28.468633311350132], [-71.25526393128064, -28.469368964690815], [-71.25543559265759, -28.470142338321185]], "resumen": "Guacolda Energía nació el 2 de abril de 1992, como respuesta a la necesidad de proveer de energía al Norte Chico del país. Su ubicación en la Región de Atacama buscó asegurar el suministro eléctrico en el sector norte del Sistema Interconectado Central (SIC). En 1995 comenzó a funcionar la primera unidad de 152 MW. En 1996 desarrolló la segunda, la cual aportó 152 MW. La central cuenta también con..."}];
+const FISCALIZACIONES = [{"nombre": "PLANTA FOTOVOLTAICA (ATACAMA SOLAR) - PICA", "lat": -20.498276, "lon": -69.447853, "subcategoria": "Parque solar", "region": "Región de Tarapacá", "comuna": "Pica", "n_fiscalizaciones": 1, "anos": "[2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/452                           "}, {"nombre": "TERMOELECTRICA NUEVA TOCOPILLA", "lat": -22.0981, "lon": -70.208398, "subcategoria": "Central termoeléctrica", "region": "Región de Antofagasta", "comuna": "Tocopilla", "n_fiscalizaciones": 34, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/661                           "}, {"nombre": "INFRAESTRUCTURA ENERGETICA MEJILLONES", "lat": -23.086406, "lon": -70.405139, "subcategoria": "Central termoeléctrica", "region": "Región de Antofagasta", "comuna": "Mejillones", "n_fiscalizaciones": 5, "anos": "[2017, 2019, 2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/704                           "}, {"nombre": "CENTRAL TERMICA ANDINO", "lat": -23.087606, "lon": -70.408082, "subcategoria": "Central termoeléctrica", "region": "Región de Antofagasta", "comuna": "Mejillones", "n_fiscalizaciones": 34, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/705                           "}, {"nombre": "CENTRAL TOCOPILLA", "lat": -22.1019166516864, "lon": -70.2143131571211, "subcategoria": "Central termoeléctrica", "region": "Región de Antofagasta", "comuna": "Tocopilla", "n_fiscalizaciones": 56, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/814                           "}, {"nombre": "CENTRAL TERMICA ATACAMA", "lat": -23.088914, "lon": -70.415525, "subcategoria": "Central termoeléctrica", "region": "Región de Antofagasta", "comuna": "Mejillones", "n_fiscalizaciones": 47, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/880                           "}, {"nombre": "LINEA DE ALIMENTACION A PLANTA DESALADORA DE ANTOFAGASTA", "lat": -23.535652, "lon": -70.384225, "subcategoria": "Línea de transmisión", "region": "Región de Antofagasta", "comuna": "Antofagasta", "n_fiscalizaciones": 1, "anos": "[2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/959                           "}, {"nombre": "CENTRAL TERMICA Y PARQUE EOLICO PUNTA COLORADA", "lat": -29.3666398, "lon": -71.0560154, "subcategoria": "Central termoeléctrica", "region": "Región de Coquimbo", "comuna": "La Higuera", "n_fiscalizaciones": 6, "anos": "[2018, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/1281                          "}, {"nombre": "COMPLEJO TERMOELECTRICO VENTANAS", "lat": -32.7494, "lon": -71.4833, "subcategoria": "Central termoeléctrica", "region": "Región de Valparaíso", "comuna": "Puchuncaví", "n_fiscalizaciones": 105, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/1632                          "}, {"nombre": "PROYECTO RESPALDO ELECTRICO COLMITO", "lat": -32.930525, "lon": -71.473568, "subcategoria": "Central termoeléctrica", "region": "Región de Valparaíso", "comuna": "Concón", "n_fiscalizaciones": 21, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/1635                          "}, {"nombre": "CENTRAL QUINTERO", "lat": -32.788179, "lon": -71.485044, "subcategoria": "Central termoeléctrica", "region": "Región de Valparaíso", "comuna": "Quintero", "n_fiscalizaciones": 29, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/1653                          "}, {"nombre": "CT BOCAMINA", "lat": -37.022789, "lon": -73.16584, "subcategoria": "Central termoeléctrica", "region": "Región del Biobío", "comuna": "Coronel", "n_fiscalizaciones": 34, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/2436                          "}, {"nombre": "HIDRO SAN PEDRO", "lat": -39.759369, "lon": -72.587331, "subcategoria": "Central hidroeléctrica de represa", "region": "Región de Los Ríos", "comuna": "Los Lagos", "n_fiscalizaciones": 7, "anos": "[2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/2560                          "}, {"nombre": "CT SANTA MARIA", "lat": -37.039517, "lon": -73.135615, "subcategoria": "Central termoeléctrica", "region": "Región del Biobío", "comuna": "Coronel", "n_fiscalizaciones": 32, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/2620                          "}, {"nombre": "LTE ANGOSTURA-MULCHEN", "lat": -37.6803, "lon": -72.2546, "subcategoria": "Línea de transmisión", "region": "Región del Biobío", "comuna": "Mulchén", "n_fiscalizaciones": 1, "anos": "[2017]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/2646                          "}, {"nombre": "LAT CORONEL-CHARRUA", "lat": -37.039322, "lon": -73.130896, "subcategoria": "Línea de transmisión", "region": "Región del Biobío", "comuna": "Coronel", "n_fiscalizaciones": 1, "anos": "[2019]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/7542                          "}, {"nombre": "MANEJO Y DISPOSICION DE RISES DE COMBUSTION DEL COMPLEJO TERMOELECTRICO VENTANAS", "lat": -32.746433, "lon": -71.418059, "subcategoria": "Central termoeléctrica", "region": "Región de Valparaíso", "comuna": "Puchuncaví", "n_fiscalizaciones": 1, "anos": "[2021]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/7798                          "}, {"nombre": "ELECTRIFICACION GENERAL LAGOS", "lat": -18.199509, "lon": -69.265369, "subcategoria": "Línea de transmisión", "region": "Región de Arica y Parinacota", "comuna": "Putre", "n_fiscalizaciones": 2, "anos": "[2018, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/10221                         "}, {"nombre": "CENTRAL MEJILLONES", "lat": -23.0888801931207, "lon": -70.4113941036642, "subcategoria": "Central termoeléctrica", "region": "Región de Antofagasta", "comuna": "Mejillones", "n_fiscalizaciones": 34, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/10522                         "}, {"nombre": "CENTRAL HUASCO", "lat": -28.46997804366783, "lon": -71.25353730532618, "subcategoria": "Central termoeléctrica", "region": "Región de Atacama", "comuna": "Huasco", "n_fiscalizaciones": 18, "anos": "[2017, 2018, 2019, 2020, 2021, 2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/10576                         "}, {"nombre": "CH RUCATAYO", "lat": -40.617556, "lon": -72.709957, "subcategoria": "Central hidroeléctrica de represa", "region": "Región de los Lagos", "comuna": "Puyehue", "n_fiscalizaciones": 1, "anos": "[2017]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/11135                         "}, {"nombre": "CENTRAL HIDROELECTRICA DE PASADA QUILACO", "lat": -37.68153, "lon": -72.02741, "subcategoria": "Central hidroeléctrica de pasada", "region": "Región del Biobío", "comuna": "Quilaco", "n_fiscalizaciones": 1, "anos": "[2022]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/11551                         "}, {"nombre": "PLANTA SOLAR PINTADOS", "lat": -20.61271153, "lon": -69.50221302, "subcategoria": "Parque solar", "region": "Región de Tarapacá", "comuna": "Pozo Almonte", "n_fiscalizaciones": 1, "anos": "[2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/11636                         "}, {"nombre": "CENTRAL SOLAR DOÑA CARMEN", "lat": -32.47862726839896, "lon": -71.25457174651811, "subcategoria": "Parque solar", "region": "Región de Valparaíso", "comuna": "La Ligua", "n_fiscalizaciones": 1, "anos": "[2019]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/13387                         "}, {"nombre": "PARQUE FOTOVOLTAICO CIELOS DE TARAPACA - POZO ALMONTE", "lat": -20.7400305151, "lon": -69.5559945399, "subcategoria": "Parque solar", "region": "Región de Tarapacá", "comuna": "Pozo Almonte", "n_fiscalizaciones": 2, "anos": "[2018, 2021]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/13659                         "}, {"nombre": "CENTRAL DE GAS TENO", "lat": -34.8994478300573, "lon": -71.1529541015625, "subcategoria": "Central termoeléctrica", "region": "Región del Maule", "comuna": "Teno", "n_fiscalizaciones": 2, "anos": "[2022, 2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/14219                         "}, {"nombre": "RED DE ALUMBRADO PÚBLICO NUEVO PASEO MATTA", "lat": -23.6380331, "lon": -70.39576840000001, "subcategoria": "Línea de transmisión", "region": "Región de Antofagasta", "comuna": "Antofagasta", "n_fiscalizaciones": 1, "anos": "[2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/14431                         "}, {"nombre": "RED DE ALUMBRADO PÚBLICO PLAZA INÉS DE SUÁREZ", "lat": -23.6380331, "lon": -70.39576840000001, "subcategoria": "Línea de transmisión", "region": "Región de Antofagasta", "comuna": "Antofagasta", "n_fiscalizaciones": 1, "anos": "[2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/14433                         "}, {"nombre": "PARQUE FOTOVOLTAICO GRANJA SOLAR", "lat": -20.81460247263653, "lon": -69.45876653637674, "subcategoria": "Parque solar", "region": "Región de Tarapacá", "comuna": "Pozo Almonte", "n_fiscalizaciones": 1, "anos": "[2022]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/15096                         "}, {"nombre": "PROYECTO LINEA 2X110KV A SUBESTACIÓN MAYACA", "lat": -32.83223329452827, "lon": -71.23139151015806, "subcategoria": "Línea de transmisión", "region": "Región de Valparaíso", "comuna": "La Cruz", "n_fiscalizaciones": 1, "anos": "[2020]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/15194                         "}, {"nombre": "PARQUE SOLAR SAMANTHA - TIL TIL", "lat": -33.0838906, "lon": -70.92798429999999, "subcategoria": "Parque solar", "region": "Región Metropolitana", "comuna": "Til til", "n_fiscalizaciones": 2, "anos": "[2022]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/15387                         "}, {"nombre": "PFV RTN SOLAR", "lat": -34.87534046915337, "lon": -71.12616913124839, "subcategoria": "Parque solar", "region": "Región del Maule", "comuna": "Teno", "n_fiscalizaciones": 1, "anos": "[2021]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/16412                         "}, {"nombre": "PFV LITRE DEL VERANO", "lat": -33.12778202067895, "lon": -70.78161454952414, "subcategoria": "Parque solar", "region": "Región Metropolitana", "comuna": "Til til", "n_fiscalizaciones": 1, "anos": "[2021]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/16500                         "}, {"nombre": "PARQUE FOTOVOLTAICO RUCASOL", "lat": -33.085712, "lon": -70.928199, "subcategoria": "Parque solar", "region": "Región Metropolitana", "comuna": "Til til", "n_fiscalizaciones": 1, "anos": "[2023]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/17909                         "}, {"nombre": "Central Generadora de Electricidad Cavancha", "lat": -20.2379, "lon": -70.12937, "subcategoria": "Central hidroeléctrica de pasada", "region": "Región de Tarapacá", "comuna": "Iquique", "n_fiscalizaciones": 1, "anos": "[2021]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/18070                         "}, {"nombre": "SUBESTACIÓN MOVISTAR CERRO DRAGÓN - IQUIQUE", "lat": -20.2451492, "lon": -70.1291889, "subcategoria": "Subestación", "region": "Región de Tarapacá", "comuna": "Iquique", "n_fiscalizaciones": 1, "anos": "[2022]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/19273                         "}, {"nombre": "SUBESTACION SECCIONADORA NUEVA SAN RAFAEL 110 KV", "lat": -32.8366553365595, "lon": -70.6281591301457, "subcategoria": "Subestación", "region": "Región de Valparaíso", "comuna": "Los Andes", "n_fiscalizaciones": 1, "anos": "[2022]", "link": "http://snifa.sma.gob.cl/UnidadFiscalizable/Ficha/19313                         "}];
+
+// --- MAP INIT ---
+const map = L.map('map', {
+  center: [-33.5, -70.6],
+  zoom: 5,
+  zoomControl: false,
+  preferCanvas: true
+});
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// --- LAYERS ---
+const layerConflicts = L.layerGroup().addTo(map);
+const layerFisc = L.layerGroup().addTo(map);
+const layerPolys = L.layerGroup().addTo(map);
+
+// Visibility state
+const layerVis = { conflicts: true, fisc: true, polys: true };
+
+// --- FILTERS ---
+let activeFilters = { match: 'all', ti: 'all' };
+
+function setFilter(key, val) {
+  activeFilters[key] = val;
+  // update chip UI
+  if (key === 'match') {
+    document.querySelectorAll('#filters .chip').forEach(c => {
+      if (['f-all','f-poly','f-radio'].includes(c.id)) c.className = 'chip';
+    });
+    const map2 = { all:'f-all', dentro_poligono:'f-poly', radio_5km:'f-radio' };
+    document.getElementById(map2[val]).className = 'chip active';
+  }
+  if (key === 'ti') {
+    document.querySelectorAll('#filters .chip').forEach(c => {
+      if (['f-ti-all','f-ti-yes','f-ti-no'].includes(c.id)) c.className = 'chip';
+    });
+    const map2 = { all:'f-ti-all', True:'f-ti-yes', False:'f-ti-no' };
+    document.getElementById(map2[val]).className = 'chip active';
+  }
+  render();
+}
+
+function filteredConflicts() {
+  return CONFLICTS.filter(c => {
+    if (activeFilters.match !== 'all' && c.tipo_match !== activeFilters.match) return false;
+    if (activeFilters.ti !== 'all' && c.territorio_indigena !== activeFilters.ti) return false;
+    return true;
+  });
+}
+
+// --- COLOR ---
+function fiscColor(sub) {
+  const s = sub || '';
+  if (s.includes('termoeléctrica')) return '#22d3a5';
+  if (s.includes('hidroeléctrica')) return '#3b82f6';
+  if (s.includes('solar')) return '#fbbf24';
+  if (s.includes('transmisión') || s.includes('transmision')) return '#a78bfa';
+  if (s.includes('Subestación') || s.includes('subestación')) return '#f97316';
+  if (s.includes('eólico')) return '#67e8f9';
+  return '#f97316';
+}
+
+function conflictSize(n) {
+  if (n >= 100) return 18;
+  if (n >= 50) return 15;
+  if (n >= 20) return 13;
+  if (n >= 5) return 11;
+  return 9;
+}
+
+// --- MARKERS ---
+let selectedId = null;
+const conflictMarkers = {};
+const conflictPolys = {};
+
+function makeConflictIcon(c, selected) {
+  const sz = conflictSize(c.n_fiscalizaciones);
+  const border = selected ? '#fff' : '#e84545';
+  const bg = selected ? '#e84545' : 'rgba(232,69,69,0.25)';
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      width:${sz*2}px;height:${sz*2}px;
+      border-radius:50%;
+      background:${bg};
+      border:2px solid ${border};
+      display:flex;align-items:center;justify-content:center;
+      font-family:'Syne',sans-serif;font-weight:800;font-size:${Math.max(8,sz-2)}px;
+      color:#fff;
+      box-shadow:0 0 ${selected?'12px':'6px'} rgba(232,69,69,${selected?'0.8':'0.4'});
+      transition:all 0.2s;
+      cursor:pointer;
+    ">${c.n_fiscalizaciones}</div>`,
+    iconSize: [sz*2, sz*2],
+    iconAnchor: [sz, sz]
+  });
+}
+
+function makeFiscIcon(f) {
+  const col = fiscColor(f.subcategoria);
+  const sz = Math.min(10, 6 + Math.floor(f.n_fiscalizaciones / 20));
+  return L.circleMarker([f.lat, f.lon], {
+    radius: sz,
+    fillColor: col,
+    color: col,
+    fillOpacity: 0.75,
+    weight: 1.5,
+    opacity: 0.9
+  });
+}
+
+function render() {
+  layerConflicts.clearLayers();
+  layerPolys.clearLayers();
+
+  const filtered = filteredConflicts();
+  document.getElementById('list-count').textContent = filtered.length + ' conflictos';
+
+  // Update list
+  const list = document.getElementById('conflict-list');
+  list.innerHTML = '';
+  const sorted = [...filtered].sort((a,b) => b.n_fiscalizaciones - a.n_fiscalizaciones);
+  sorted.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'conflict-item' + (c.id === selectedId ? ' selected' : '');
+    item.dataset.id = c.id;
+    item.innerHTML = `
+      <div class="ci-titulo">${c.titulo}</div>
+      <div class="ci-meta">${c.localidad} · ${c.ano}</div>
+      <div class="ci-tags">
+        <span class="tag tag-fisc">${c.n_fiscalizaciones} fisc.</span>
+        <span class="tag ${c.tipo_match === 'dentro_poligono' ? 'tag-poly' : 'tag-radio'}">${c.tipo_match === 'dentro_poligono' ? 'polígono' : 'radio 5km'}</span>
+        ${c.territorio_indigena === 'True' ? '<span class="tag tag-ind">TI</span>' : ''}
+      </div>`;
+    item.onclick = () => selectConflict(c.id);
+    list.appendChild(item);
+  });
+
+  // Render markers
+  filtered.forEach(c => {
+    // Polygon
+    if (c.tiene_poligono && c.poligono) {
+      const latlngs = c.poligono.map(pt => [pt[1], pt[0]]);
+      const poly = L.polygon(latlngs, {
+        color: '#e84545',
+        fillColor: '#e84545',
+        fillOpacity: 0.08,
+        weight: 1.5,
+        dashArray: '4 4',
+        opacity: 0.6
+      });
+      poly.on('click', () => selectConflict(c.id));
+      poly.bindTooltip(`<b>${c.titulo}</b><br><span style="color:#7a8094">Polígono del conflicto</span>`, { sticky: true });
+      conflictPolys[c.id] = poly;
+      if (layerVis.polys) layerPolys.addLayer(poly);
+    }
+
+    // Point marker
+    const marker = L.marker([c.lat, c.lon], { icon: makeConflictIcon(c, c.id === selectedId) });
+    marker.bindTooltip(`<b>${c.titulo}</b><br>${c.n_fiscalizaciones} fiscalizaciones`, { sticky: true });
+    marker.on('click', () => selectConflict(c.id));
+    conflictMarkers[c.id] = marker;
+    if (layerVis.conflicts) layerConflicts.addLayer(marker);
+  });
+
+  // Fiscalizaciones
+  if (layerVis.fisc) {
+    layerFisc.eachLayer(l => {});
+  }
+}
+
+function selectConflict(id) {
+  selectedId = id;
+  render();
+  const c = CONFLICTS.find(x => x.id === id);
+  if (!c) return;
+
+  // Scroll list
+  const el = document.querySelector(`.conflict-item[data-id="${id}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  // Map focus
+  map.flyTo([c.lat, c.lon], Math.max(map.getZoom(), 9), { duration: 1.2 });
+
+  // Get related fiscalizaciones
+  const relatedFisc = FISCALIZACIONES.filter(f => {
+    // Match by proximity or inside poly
+    if (c.tipo_match === 'radio_5km') {
+      return haversine(c.lat, c.lon, f.lat, f.lon) <= 5.5;
+    } else {
+      if (!c.poligono) return false;
+      return pointInPolygon(f.lon, f.lat, c.poligono);
+    }
+  });
+
+  // Show detail
+  const d = document.getElementById('detail');
+  d.classList.add('open');
+  document.getElementById('legend').classList.add('shift');
+
+  const inner = document.getElementById('detail-inner');
+  inner.innerHTML = `
+    <div class="detail-section">
+      <div class="detail-titulo">${c.titulo}</div>
+      <div>
+        <span class="detail-badge db-red">${c.n_fiscalizaciones} fiscalizaciones</span>
+        <span class="detail-badge ${c.tipo_match === 'dentro_poligono' ? 'db-teal' : 'db-yellow'}">${c.tipo_match === 'dentro_poligono' ? 'Polígono' : 'Radio 5km'}</span>
+        ${c.territorio_indigena === 'True' ? '<span class="detail-badge db-yellow">Territorio Indígena</span>' : ''}
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Datos del conflicto</div>
+      <div class="kv-row"><span class="kv-key">Año inicio</span><span class="kv-val">${c.ano}</span></div>
+      <div class="kv-row"><span class="kv-key">Localidad</span><span class="kv-val">${c.localidad}</span></div>
+      <div class="kv-row"><span class="kv-key">Causa</span><span class="kv-val">${c.causa}</span></div>
+      <div class="kv-row"><span class="kv-key">Subcategorías SNIFA</span><span class="kv-val">${c.subcategorias}</span></div>
+    </div>
+    ${c.resumen ? `<div class="detail-section">
+      <div class="detail-section-title">Resumen</div>
+      <div class="resumen-text">${c.resumen}</div>
+    </div>` : ''}
+    <div class="detail-section">
+      <div class="detail-section-title">Unidades fiscalizables coincidentes (${relatedFisc.length})</div>
+      ${relatedFisc.map(f => `
+        <div class="unit-card" onclick="map.flyTo([${f.lat},${f.lon}], 13)">
+          <div class="unit-card-name">${f.nombre}</div>
+          <div class="unit-card-meta">
+            <span style="color:${fiscColor(f.subcategoria)}">${f.subcategoria}</span><br>
+            ${f.comuna}, ${f.region}<br>
+            ${f.n_fiscalizaciones} fiscalizaciones · Años: ${f.anos}
+          </div>
+          <a class="unit-card-link" href="${f.link}" target="_blank">→ Ver en SNIFA</a>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function closeDetail() {
+  document.getElementById('detail').classList.remove('open');
+  document.getElementById('legend').classList.remove('shift');
+  selectedId = null;
+  render();
+}
+
+// --- TOGGLE LAYERS ---
+function toggleLayer(name) {
+  layerVis[name] = !layerVis[name];
+  const btn = document.getElementById('btn-' + name);
+  if (name === 'conflicts') {
+    if (layerVis.conflicts) { layerConflicts.eachLayer(l => map.addLayer ? null : null); btn.className = 'ltbtn on-red'; }
+    else btn.className = 'ltbtn';
+  } else if (name === 'fisc') {
+    if (layerVis.fisc) { layerFisc.addTo(map); btn.className = 'ltbtn on'; }
+    else { map.removeLayer(layerFisc); btn.className = 'ltbtn'; }
+  } else if (name === 'polys') {
+    if (layerVis.polys) { layerPolys.addTo(map); btn.className = 'ltbtn on'; }
+    else { map.removeLayer(layerPolys); btn.className = 'ltbtn'; }
+  }
+  render();
+}
+
+// --- FISCALIZACIONES LAYER (always on) ---
+function renderFisc() {
+  layerFisc.clearLayers();
+  FISCALIZACIONES.forEach(f => {
+    const m = makeFiscIcon(f);
+    m.bindTooltip(`<b>${f.nombre}</b><br><span style="color:${fiscColor(f.subcategoria)}">${f.subcategoria}</span><br>${f.n_fiscalizaciones} fisc. (${f.anos})<br>${f.comuna}, ${f.region}`, { sticky: true });
+    m.on('click', () => {
+      if (f.link) window.open(f.link, '_blank');
+    });
+    layerFisc.addLayer(m);
+  });
+}
+
+// --- GEO UTILS ---
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2-lat1)*Math.PI/180;
+  const dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+
+function pointInPolygon(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length-1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1];
+    const xj = poly[j][0], yj = poly[j][1];
+    if (((yi>py) !== (yj>py)) && (px < (xj-xi)*(py-yi)/(yj-yi)+xi)) inside = !inside;
+  }
+  return inside;
+}
+
+// --- INIT ---
+renderFisc();
+render();
+</script>
+</body>
+</html>
